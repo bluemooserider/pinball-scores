@@ -1,0 +1,260 @@
+"""Draw scores.json as 192x32 PNGs for Glance Private Apps.
+
+For each machine it writes site/<machine>-champ.png (Grand Champion) and
+site/<machine>-scores.png (high scores 1-4), plus site/index.html to check
+them in a browser. Cloudflare Pages publishes the site/ folder.
+The pixel font and icons are original, drawn here.
+"""
+
+import json
+import os
+import re
+
+from PIL import Image
+
+W, H = 192, 32
+LEFT, RIGHT = 10, 181          # SCROLL safe zone: 10 px clear at each side
+ICON = 16
+TEXT_X = LEFT + ICON + 4
+GOLD = (255, 176, 0)
+INK = (244, 247, 255)
+DIM = (124, 138, 165)
+OUT = "site"
+
+# 5x7 font. Each glyph is 7 rows; "#" is a lit pixel.
+F5 = {
+    "A": ".###.|#...#|#...#|#####|#...#|#...#|#...#",
+    "B": "####.|#...#|#...#|####.|#...#|#...#|####.",
+    "C": ".###.|#...#|#....|#....|#....|#...#|.###.",
+    "D": "####.|#...#|#...#|#...#|#...#|#...#|####.",
+    "E": "#####|#....|#....|####.|#....|#....|#####",
+    "F": "#####|#....|#....|####.|#....|#....|#....",
+    "G": ".###.|#...#|#....|#.###|#...#|#...#|.###.",
+    "H": "#...#|#...#|#...#|#####|#...#|#...#|#...#",
+    "I": ".###.|..#..|..#..|..#..|..#..|..#..|.###.",
+    "J": "..###|...#.|...#.|...#.|...#.|#..#.|.##..",
+    "K": "#...#|#..#.|#.#..|##...|#.#..|#..#.|#...#",
+    "L": "#....|#....|#....|#....|#....|#....|#####",
+    "M": "#...#|##.##|#.#.#|#.#.#|#...#|#...#|#...#",
+    "N": "#...#|#...#|##..#|#.#.#|#..##|#...#|#...#",
+    "O": ".###.|#...#|#...#|#...#|#...#|#...#|.###.",
+    "P": "####.|#...#|#...#|####.|#....|#....|#....",
+    "Q": ".###.|#...#|#...#|#...#|#.#.#|#..#.|.##.#",
+    "R": "####.|#...#|#...#|####.|#.#..|#..#.|#...#",
+    "S": ".###.|#...#|#....|.###.|....#|#...#|.###.",
+    "T": "#####|..#..|..#..|..#..|..#..|..#..|..#..",
+    "U": "#...#|#...#|#...#|#...#|#...#|#...#|.###.",
+    "V": "#...#|#...#|#...#|#...#|#...#|.#.#.|..#..",
+    "W": "#...#|#...#|#...#|#.#.#|#.#.#|#.#.#|.#.#.",
+    "X": "#...#|#...#|.#.#.|..#..|.#.#.|#...#|#...#",
+    "Y": "#...#|#...#|.#.#.|..#..|..#..|..#..|..#..",
+    "Z": "#####|....#|...#.|..#..|.#...|#....|#####",
+    "0": ".###.|#...#|#..##|#.#.#|##..#|#...#|.###.",
+    "1": "..#..|.##..|..#..|..#..|..#..|..#..|.###.",
+    "2": ".###.|#...#|....#|...#.|..#..|.#...|#####",
+    "3": "#####|...#.|..#..|...#.|....#|#...#|.###.",
+    "4": "...#.|..##.|.#.#.|#..#.|#####|...#.|...#.",
+    "5": "#####|#....|####.|....#|....#|#...#|.###.",
+    "6": "..##.|.#...|#....|####.|#...#|#...#|.###.",
+    "7": "#####|....#|...#.|..#..|.#...|.#...|.#...",
+    "8": ".###.|#...#|#...#|.###.|#...#|#...#|.###.",
+    "9": ".###.|#...#|#...#|.####|....#|...#.|.##..",
+    "?": ".###.|#...#|....#|...#.|..#..|.....|..#..",
+    "#": ".#.#.|.#.#.|#####|.#.#.|#####|.#.#.|.#.#.",
+    "-": "...|...|...|###|...|...|...",
+    ",": ".|.|.|.|.|#|#",
+    ".": ".|.|.|.|.|.|#",
+    "!": "#|#|#|#|#|.|#",
+    "'": "#|#|.|.|.|.|.",
+    "&": ".##..|#..#.|.##..|.#...|#.#.#|#..#.|.##.#",
+    ":": ".|#|.|.|.|#|.",
+    " ": "...|...|...|...|...|...|...",
+}
+# Narrow 4x7 digits for the big Grand Champion score.
+F4 = {
+    "0": ".##.|#..#|#..#|#..#|#..#|#..#|.##.",
+    "1": "..#.|.##.|..#.|..#.|..#.|..#.|.###",
+    "2": ".##.|#..#|...#|..#.|.#..|#...|####",
+    "3": "###.|...#|...#|.##.|...#|...#|###.",
+    "4": "#..#|#..#|#..#|####|...#|...#|...#",
+    "5": "####|#...|###.|...#|...#|#..#|.##.",
+    "6": ".##.|#...|#...|###.|#..#|#..#|.##.",
+    "7": "####|...#|..#.|..#.|.#..|.#..|.#..",
+    "8": ".##.|#..#|#..#|.##.|#..#|#..#|.##.",
+    "9": ".##.|#..#|#..#|.###|...#|...#|.##.",
+    ",": ".|.|.|.|.|#|#",
+}
+
+KATANAS = """
+WS............SW
+.WS..........SW.
+..WS........SW..
+...WS......SW...
+....WS....SW....
+.....WS..SW.....
+......WSSW......
+.......WS.......
+......SWWS......
+....GSW..WSG....
+.....G....G.....
+....RKG..GKR....
+...KR......RK...
+..RK........KR..
+.KR..........RK.
+RK............KR
+"""
+PINBALL = """
+................
+.....LLLLLL.....
+...LLLLLLLLSS...
+..LLLLLLLLSSSS..
+..LLWWWLLSSSSS..
+.LLLWWWLSSSSSSD.
+.LLLWWWSSSSSSDD.
+.LLLLLSSSSSSDDD.
+.LLLLSSSSSSDDDD.
+.LLLSSSSSSDDDDD.
+.LLSSSSSSDDDDDD.
+..SSSSSSDDDDDD..
+..SSSSSDDDDDDD..
+...SSSDDDDDDD...
+.....DDDDDD.....
+................
+"""
+LEGEND = {"W": (255, 255, 255), "S": (200, 208, 220), "L": (225, 230, 238),
+          "D": (110, 118, 130), "G": (255, 176, 0), "R": (210, 31, 38),
+          "K": (70, 70, 70)}
+# Name keyword -> icon. Add a line here for each new machine.
+ICONS = {"DEADPOOL": KATANAS}
+
+
+def glyph(font, ch):
+    g = font.get(ch) or F5.get(ch) or F5["?"]
+    return g.split("|")
+
+
+def text_width(s, font=F5, scale=1):
+    widths = [len(glyph(font, ch)[0]) for ch in s]
+    return (sum(widths) + max(0, len(widths) - 1)) * scale
+
+
+def text(img, s, x, y, color, font=F5, scale=1, align="left"):
+    if align == "right":
+        x -= text_width(s, font, scale) - 1
+    for ch in s:
+        rows = glyph(font, ch)
+        for ry, row in enumerate(rows):
+            for rx, px in enumerate(row):
+                if px == "#":
+                    for dy in range(scale):
+                        for dx in range(scale):
+                            X, Y = x + rx * scale + dx, y + ry * scale + dy
+                            if 0 <= X < W and 0 <= Y < H:
+                                img.putpixel((X, Y), color)
+        x += (len(rows[0]) + 1) * scale
+
+
+def fit(s, maxw):
+    while s and text_width(s) > maxw:
+        s = s[:-1]
+    return s
+
+
+def icon(img, name):
+    art = PINBALL
+    for key, a in ICONS.items():
+        if key in name.upper():
+            art = a
+    for y, row in enumerate(art.strip("\n").split("\n")):
+        for x, ch in enumerate(row):
+            if ch in LEGEND:
+                img.putpixel((LEFT + x, 10 + y), LEGEND[ch])
+
+
+def commas(n):
+    return f"{int(n):,}"
+
+
+def short(n):
+    n = int(n)
+    if n >= 1_000_000_000:
+        return f"{n // 1_000_000_000}.{(n % 1_000_000_000) // 10_000_000:02d}B"
+    if n >= 1_000_000:
+        return f"{n // 1_000_000}.{(n % 1_000_000) // 100_000}M"
+    return commas(n)
+
+
+def strip(img, name, tag):
+    tw = text_width(tag)
+    text(img, tag, RIGHT, 0, DIM, align="right")
+    text(img, fit(name.upper(), RIGHT - LEFT - tw - 6), LEFT, 0, GOLD)
+
+
+def champ(m):
+    img = Image.new("RGB", (W, H))
+    strip(img, m["name"], "GRAND CHAMPION")
+    icon(img, m["name"])
+    scores = m.get("scores") or []
+    if not scores:
+        text(img, "NO SCORES YET", TEXT_X, 14, DIM)
+        return img
+    gc = scores[0]
+    initials = str(gc["initials"]).upper()
+    text(img, initials, TEXT_X, 10, GOLD, scale=2)
+    room = RIGHT - TEXT_X + 1 - text_width(initials, scale=2) - 6
+    s = commas(gc["score"])
+    if text_width(s, F4, 2) <= room:
+        text(img, s, RIGHT, 10, INK, F4, 2, align="right")
+    else:
+        text(img, s, RIGHT, 14, INK, align="right")
+    if len(scores) > 1:
+        nxt = scores[1]
+        line = f"NEXT BEST {str(nxt['initials']).upper()} {commas(nxt['score'])}"
+        text(img, fit(line, RIGHT - LEFT + 1), LEFT, 25, DIM)
+    return img
+
+
+def high_scores(m):
+    img = Image.new("RGB", (W, H))
+    strip(img, m["name"], "HIGH SCORES")
+    icon(img, m["name"])
+    rows = (m.get("scores") or [])[1:5]
+    if not rows:
+        text(img, "NO SCORES YET", TEXT_X, 14, DIM)
+        return img
+    col_w = (RIGHT - TEXT_X + 1) // 2
+    for i, s in enumerate(rows):
+        x = TEXT_X + (i % 2) * col_w
+        y = 12 + (i // 2) * 11
+        text(img, str(i + 1), x, y, GOLD)
+        text(img, str(s["initials"]).upper(), x + 9, y, INK)
+        text(img, short(s["score"]), x + col_w - 6, y, INK, align="right")
+    return img
+
+
+def slug(name):
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "machine"
+
+
+def main():
+    with open("scores.json") as f:
+        data = json.load(f)
+    os.makedirs(OUT, exist_ok=True)
+    links = []
+    for m in data.get("machines", []):
+        s = slug(m["name"])
+        for kind, draw in (("champ", champ), ("scores", high_scores)):
+            path = f"{s}-{kind}.png"
+            draw(m).save(os.path.join(OUT, path), optimize=True)
+            links.append(path)
+    with open(os.path.join(OUT, "index.html"), "w") as f:
+        f.write("<!doctype html><title>Pinball scores for Glance</title>"
+                "<body style='background:#111;color:#ccc;font-family:sans-serif'>")
+        for p in links:
+            f.write(f"<p>{p}<br><img src='{p}' width=768 height=128 "
+                    "style='image-rendering:pixelated'></p>")
+    print("Wrote", ", ".join(links))
+
+
+if __name__ == "__main__":
+    main()
