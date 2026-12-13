@@ -1,0 +1,36 @@
+{
+ "version": 1,
+ "machines": [
+  {
+   "name": "DEADPOOL",
+   "scores": [
+    {
+     "label": "GC",
+     "initials": "MEN",
+     "score": 2747392230
+    },
+    {
+     "label": "#1",
+     "initials": "MEN",
+     "score": 1515140720
+    },
+    {
+     "label": "#2",
+     "initials": "BM",
+     "score": 1257889720
+    },
+    {
+     "label": "#3",
+     "initials": "GAY",
+     "score": 922186020
+    },
+    {
+     "label": "#4",
+     "initials": "BM",
+     "score": 829801120
+    }
+   ]
+  }
+ ],
+ "updated": "2026-12-13T03:09Z"
+}
