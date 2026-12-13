@@ -138,7 +138,10 @@ def text_width(s, font=F5, scale=1):
     return (sum(widths) + max(0, len(widths) - 1)) * scale
 
 
-def text(img, s, x, y, color, font=F5, scale=1, align="left"):
+def text(img, s, x, y, color, font=F5, scale=1, align="left", tall=None):
+    """Draw text. `scale` stretches width (and height); `tall` overrides
+    the vertical stretch so digits can be taller than they are wide."""
+    sy = tall or scale
     if align == "right":
         x -= text_width(s, font, scale) - 1
     for ch in s:
@@ -146,9 +149,9 @@ def text(img, s, x, y, color, font=F5, scale=1, align="left"):
         for ry, row in enumerate(rows):
             for rx, px in enumerate(row):
                 if px == "#":
-                    for dy in range(scale):
+                    for dy in range(sy):
                         for dx in range(scale):
-                            X, Y = x + rx * scale + dx, y + ry * scale + dy
+                            X, Y = x + rx * scale + dx, y + ry * sy + dy
                             if 0 <= X < W and 0 <= Y < H:
                                 img.putpixel((X, Y), color)
         x += (len(rows[0]) + 1) * scale
@@ -160,7 +163,7 @@ def fit(s, maxw):
     return s
 
 
-def icon(img, name):
+def icon(img, name, top=10):
     art = PINBALL
     for key, a in ICONS.items():
         if key in name.upper():
@@ -168,7 +171,7 @@ def icon(img, name):
     for y, row in enumerate(art.strip("\n").split("\n")):
         for x, ch in enumerate(row):
             if ch in LEGEND:
-                img.putpixel((LEFT + x, 10 + y), LEGEND[ch])
+                img.putpixel((LEFT + x, top + y), LEGEND[ch])
 
 
 def commas(n):
@@ -193,24 +196,23 @@ def strip(img, name, tag):
 def champ(m):
     img = Image.new("RGB", (W, H))
     strip(img, m["name"], "GRAND CHAMPION")
-    icon(img, m["name"])
+    icon(img, m["name"], 12)
     scores = m.get("scores") or []
     if not scores:
         text(img, "NO SCORES YET", TEXT_X, 14, DIM)
         return img
     gc = scores[0]
     initials = str(gc["initials"]).upper()
-    text(img, initials, TEXT_X, 10, GOLD, scale=2)
-    room = RIGHT - TEXT_X + 1 - text_width(initials, scale=2) - 6
     s = commas(gc["score"])
-    if text_width(s, F4, 2) <= room:
-        text(img, s, RIGHT, 10, INK, F4, 2, align="right")
-    else:
-        text(img, s, RIGHT, 14, INK, align="right")
-    if len(scores) > 1:
-        nxt = scores[1]
-        line = f"NEXT BEST {str(nxt['initials']).upper()} {commas(nxt['score'])}"
-        text(img, fit(line, RIGHT - LEFT + 1), LEFT, 25, DIM)
+    # Hero: initials and score fill y 9-29 (7-row glyphs stretched 3x tall).
+    room = RIGHT - TEXT_X + 1
+    iw = text_width(initials, scale=2)
+    if iw + 6 + text_width(s, F4, 2) <= room:
+        text(img, initials, TEXT_X, 9, GOLD, scale=2, tall=3)
+        text(img, s, RIGHT, 9, INK, F4, 2, align="right", tall=3)
+    else:  # very long score: smaller, still centred
+        text(img, initials, TEXT_X, 12, GOLD, scale=2)
+        text(img, s, RIGHT, 15, INK, align="right")
     return img
 
 
