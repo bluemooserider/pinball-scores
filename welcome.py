@@ -1,4 +1,5 @@
 """Draw site/welcome.png: a 192x32 'Welcome to Comic Sans Stouffville' sign
+and site/open-late.png ('Open late Fridays')
 in the style of the shop's own Comic Sans logo (yellow comic letters on a red
 burst, purple halftone dots, and the hooded wizard)."""
 
@@ -58,7 +59,7 @@ def outlined(img, s, x, y, fill, scale=1, shade=None):
                     img.putpixel((xx, yy), shade)
 
 
-def main():
+def sign(top, big, bottom, filename):
     img = Image.new("RGB", (W, H), PURPLE_BG)
     d = ImageDraw.Draw(img)
     # Halftone dots.
@@ -75,10 +76,9 @@ def main():
         pts.append((cx + rx * math.cos(a), cy + ry * math.sin(a)))
     d.polygon(pts, fill=RED, outline=BLACK)
 
-    big = "COMIC SANS"
     bw = text_width(big, scale=2)
     outlined(img, big, cx - bw // 2, 9, YELLOW, scale=2, shade=GOLD)
-    for s, y in (("WELCOME TO", 1), ("STOUFFVILLE", 24)):
+    for s, y in ((top, 1), (bottom, 24)):
         outlined(img, s, cx - text_width(s) // 2, y, WHITE)
 
     for y, row in enumerate(WIZARD.strip("\n").split("\n")):
@@ -88,8 +88,13 @@ def main():
 
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site")
     os.makedirs(out, exist_ok=True)
-    img.save(os.path.join(out, "welcome.png"))
-    print("Wrote welcome.png")
+    img.save(os.path.join(out, filename))
+    print("Wrote", filename)
+
+
+def main():
+    sign("WELCOME TO", "COMIC SANS", "STOUFFVILLE", "welcome.png")
+    sign("COMIC SANS", "OPEN LATE", "FRIDAYS", "open-late.png")
 
 
 if __name__ == "__main__":

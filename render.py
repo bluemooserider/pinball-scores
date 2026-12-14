@@ -273,8 +273,9 @@ def main():
             path = f"{s}-{kind}.png"
             draw(m).save(os.path.join(OUT, path), optimize=True)
             links.append(path)
-    if os.path.exists(os.path.join(OUT, "welcome.png")):
-        links.insert(0, "welcome.png")
+    for extra in ("open-late.png", "welcome.png"):
+        if os.path.exists(os.path.join(OUT, extra)):
+            links.insert(0, extra)
     with open(os.path.join(OUT, "index.html"), "w") as f:
         f.write("<!doctype html><title>Pinball scores for Glance</title>"
                 "<body style='background:#111;color:#ccc;font-family:sans-serif'>")
