@@ -163,7 +163,31 @@ def fit(s, maxw):
     return s
 
 
+ICON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons")
+
+
+def icon_file(name):
+    """Your own picture for a machine: icons/<machine-slug>.png, e.g.
+    icons/deadpool.png. Any size; it is shrunk to fit 16x16."""
+    path = os.path.join(ICON_DIR, slug(name) + ".png")
+    if not os.path.exists(path):
+        return None
+    pic = Image.open(path).convert("RGBA")
+    if pic.size != (16, 16):
+        pic.thumbnail((16, 16), Image.LANCZOS)
+    return pic
+
+
 def icon(img, name, top=10):
+    pic = icon_file(name)
+    if pic:
+        ox, oy = LEFT + (16 - pic.width) // 2, top + (16 - pic.height) // 2
+        for y in range(pic.height):
+            for x in range(pic.width):
+                r, g, b, a = pic.getpixel((x, y))
+                if a >= 128:  # see-through pixels stay black
+                    img.putpixel((ox + x, oy + y), (r, g, b))
+        return
     art = PINBALL
     for key, a in ICONS.items():
         if key in name.upper():
