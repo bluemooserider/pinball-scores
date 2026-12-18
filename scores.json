@@ -30,7 +30,37 @@
      "score": 829801120
     }
    ]
+  },
+  {
+   "name": "VENOM",
+   "scores": [
+    {
+     "label": "GC",
+     "initials": "???",
+     "score": 308525570
+    },
+    {
+     "label": "#1",
+     "initials": "???",
+     "score": 168856840
+    },
+    {
+     "label": "#2",
+     "initials": "???",
+     "score": 93762700
+    },
+    {
+     "label": "#3",
+     "initials": "???",
+     "score": 79336050
+    },
+    {
+     "label": "#4",
+     "initials": "???",
+     "score": 64392570
+    }
+   ]
   }
  ],
- "updated": "2026-12-13T03:09Z"
+ "updated": "2026-12-18T22:33Z"
 }
