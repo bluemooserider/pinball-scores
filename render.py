@@ -168,28 +168,31 @@ ICON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons")
 
 def icon_file(name):
     """Your own picture for a machine: icons/<machine-slug>.png, e.g.
-    icons/deadpool.png. Any size; it is shrunk to fit 16x16."""
+    icons/deadpool.png. 32x32 is used as drawn, 16x16 is doubled; other
+    sizes are shrunk to fit 32x32."""
     path = os.path.join(ICON_DIR, slug(name) + ".png")
     if not os.path.exists(path):
         return None
     pic = Image.open(path).convert("RGBA")
-    if pic.size != (16, 16):
-        pic.thumbnail((16, 16), Image.LANCZOS)
+    if pic.size not in ((16, 16), (32, 32)):
+        pic.thumbnail((32, 32), Image.LANCZOS)
     return pic
 
 
 def icon(img, name):
     """Draw the machine's 16x16 icon at 2x so it fills the 32-pixel height."""
-    k = ICON // 16
     pic = icon_file(name)
     if pic:
-        ox, oy = LEFT + (16 - pic.width) * k // 2, (16 - pic.height) * k // 2
+        k = 2 if pic.size == (16, 16) else 1
+        ox = LEFT + (ICON - pic.width * k) // 2
+        oy = (ICON - pic.height * k) // 2
         for y in range(pic.height):
             for x in range(pic.width):
                 r, g, b, a = pic.getpixel((x, y))
                 if a >= 128:  # see-through pixels stay black
                     block(img, ox + x * k, oy + y * k, k, (r, g, b))
         return
+    k = ICON // 16
     art = PINBALL
     for key, a in ICONS.items():
         if key in name.upper():
