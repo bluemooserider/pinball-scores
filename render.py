@@ -14,7 +14,7 @@ from PIL import Image
 
 W, H = 192, 32
 LEFT, RIGHT = 10, 181          # SCROLL safe zone: 10 px clear at each side
-ICON = 16
+ICON = 32                      # icons fill the full sign height
 TEXT_X = LEFT + ICON + 4
 GOLD = (255, 176, 0)
 INK = (244, 247, 255)
@@ -178,15 +178,17 @@ def icon_file(name):
     return pic
 
 
-def icon(img, name, top=10):
+def icon(img, name):
+    """Draw the machine's 16x16 icon at 2x so it fills the 32-pixel height."""
+    k = ICON // 16
     pic = icon_file(name)
     if pic:
-        ox, oy = LEFT + (16 - pic.width) // 2, top + (16 - pic.height) // 2
+        ox, oy = LEFT + (16 - pic.width) * k // 2, (16 - pic.height) * k // 2
         for y in range(pic.height):
             for x in range(pic.width):
                 r, g, b, a = pic.getpixel((x, y))
                 if a >= 128:  # see-through pixels stay black
-                    img.putpixel((ox + x, oy + y), (r, g, b))
+                    block(img, ox + x * k, oy + y * k, k, (r, g, b))
         return
     art = PINBALL
     for key, a in ICONS.items():
@@ -195,7 +197,13 @@ def icon(img, name, top=10):
     for y, row in enumerate(art.strip("\n").split("\n")):
         for x, ch in enumerate(row):
             if ch in LEGEND:
-                img.putpixel((LEFT + x, top + y), LEGEND[ch])
+                block(img, LEFT + x * k, y * k, k, LEGEND[ch])
+
+
+def block(img, x, y, k, color):
+    for dy in range(k):
+        for dx in range(k):
+            img.putpixel((x + dx, y + dy), color)
 
 
 def commas(n):
@@ -214,13 +222,13 @@ def short(n):
 def strip(img, name, tag):
     tw = text_width(tag)
     text(img, tag, RIGHT, 0, DIM, align="right")
-    text(img, fit(name.upper(), RIGHT - LEFT - tw - 6), LEFT, 0, GOLD)
+    text(img, fit(name.upper(), RIGHT - TEXT_X - tw - 5), TEXT_X, 0, GOLD)
 
 
 def champ(m):
     img = Image.new("RGB", (W, H))
     strip(img, m["name"], "GRAND CHAMPION")
-    icon(img, m["name"], 12)
+    icon(img, m["name"])
     scores = m.get("scores") or []
     if not scores:
         text(img, "NO SCORES YET", TEXT_X, 14, DIM)
@@ -231,8 +239,12 @@ def champ(m):
     # Hero: initials and score fill y 9-29 (7-row glyphs stretched 3x tall).
     room = RIGHT - TEXT_X + 1
     iw = text_width(initials, scale=2)
-    if iw + 6 + text_width(s, F4, 2) <= room:
+    sw = text_width(s, F4, 2)
+    if iw + 6 + sw <= room:
         text(img, initials, TEXT_X, 9, GOLD, scale=2, tall=3)
+        text(img, s, RIGHT, 9, INK, F4, 2, align="right", tall=3)
+    elif text_width(initials) + 4 + sw <= room:  # narrower initials
+        text(img, initials, TEXT_X, 9, GOLD, tall=3)
         text(img, s, RIGHT, 9, INK, F4, 2, align="right", tall=3)
     else:  # very long score: smaller, still centred
         text(img, initials, TEXT_X, 12, GOLD, scale=2)
@@ -253,8 +265,8 @@ def high_scores(m):
         x = TEXT_X + (i % 2) * col_w
         y = 12 + (i // 2) * 11
         text(img, str(i + 1), x, y, GOLD)
-        text(img, str(s["initials"]).upper(), x + 9, y, INK)
-        text(img, short(s["score"]), x + col_w - 6, y, INK, align="right")
+        text(img, str(s["initials"]).upper(), x + 7, y, INK)
+        text(img, short(s["score"]), x + col_w - 5, y, INK, align="right")
     return img
 
 
