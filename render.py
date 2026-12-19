@@ -133,17 +133,20 @@ def glyph(font, ch):
     return g.split("|")
 
 
-def text_width(s, font=F5, scale=1):
+def text_width(s, font=F5, scale=1, space=None):
     widths = [len(glyph(font, ch)[0]) for ch in s]
-    return (sum(widths) + max(0, len(widths) - 1)) * scale
+    gap = scale if space is None else space
+    return sum(widths) * scale + max(0, len(widths) - 1) * gap
 
 
-def text(img, s, x, y, color, font=F5, scale=1, align="left", tall=None):
+def text(img, s, x, y, color, font=F5, scale=1, align="left", tall=None,
+         space=None):
     """Draw text. `scale` stretches width (and height); `tall` overrides
     the vertical stretch so digits can be taller than they are wide."""
     sy = tall or scale
+    gap = scale if space is None else space
     if align == "right":
-        x -= text_width(s, font, scale) - 1
+        x -= text_width(s, font, scale, space) - 1
     for ch in s:
         rows = glyph(font, ch)
         for ry, row in enumerate(rows):
@@ -154,7 +157,7 @@ def text(img, s, x, y, color, font=F5, scale=1, align="left", tall=None):
                             X, Y = x + rx * scale + dx, y + ry * sy + dy
                             if 0 <= X < W and 0 <= Y < H:
                                 img.putpixel((X, Y), color)
-        x += (len(rows[0]) + 1) * scale
+        x += len(rows[0]) * scale + gap
 
 
 def fit(s, maxw):
@@ -259,13 +262,19 @@ def champ(m):
     iw = text_width(initials, scale=2)
     sw = text_width(s, F4, 2)
     av = avatar_file(initials)
-    col = max(text_width(initials), av.width) if av else 0
-    if av and col + 4 + sw <= room:
-        # Avatar on top, initials underneath, big score beside them.
-        paste(img, av, TEXT_X + (col - av.width) // 2, 9)
-        text(img, initials, TEXT_X + (col - text_width(initials)) // 2, 24, GOLD)
-        text(img, s, RIGHT, 9, INK, F4, 2, align="right", tall=3)
-    elif iw + 6 + sw <= room:
+    if av:
+        # Avatar beside the initials, then the big score. Try roomiest first.
+        for ini_scale, space in ((2, None), (1, None), (1, 1)):
+            ini_w = text_width(initials, scale=ini_scale)
+            sw2 = text_width(s, F4, 2, space)
+            if av.width + 2 + ini_w + 4 + sw2 <= room:
+                paste(img, av, TEXT_X, 19 - av.height // 2)
+                text(img, initials, TEXT_X + av.width + 2, 9, GOLD,
+                     scale=ini_scale, tall=3)
+                text(img, s, RIGHT, 9, INK, F4, 2, align="right", tall=3,
+                     space=space)
+                return img
+    if iw + 6 + sw <= room:
         text(img, initials, TEXT_X, 9, GOLD, scale=2, tall=3)
         text(img, s, RIGHT, 9, INK, F4, 2, align="right", tall=3)
     elif text_width(initials) + 4 + sw <= room:  # narrower initials
