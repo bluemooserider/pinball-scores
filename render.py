@@ -164,6 +164,21 @@ def fit(s, maxw):
 
 
 ICON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons")
+AVATAR_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "avatars")
+
+
+def avatar_file(initials):
+    """A teammate's round avatar badge saved by bridge.py, if there is one."""
+    path = os.path.join(AVATAR_DIR, f"{initials}.png")
+    return Image.open(path).convert("RGBA") if os.path.exists(path) else None
+
+
+def paste(img, pic, x, y):
+    for yy in range(pic.height):
+        for xx in range(pic.width):
+            r, g, b, a = pic.getpixel((xx, yy))
+            if a >= 128:
+                img.putpixel((x + xx, y + yy), (r, g, b))
 
 
 def icon_file(name):
@@ -243,7 +258,14 @@ def champ(m):
     room = RIGHT - TEXT_X + 1
     iw = text_width(initials, scale=2)
     sw = text_width(s, F4, 2)
-    if iw + 6 + sw <= room:
+    av = avatar_file(initials)
+    col = max(text_width(initials), av.width) if av else 0
+    if av and col + 4 + sw <= room:
+        # Avatar on top, initials underneath, big score beside them.
+        paste(img, av, TEXT_X + (col - av.width) // 2, 9)
+        text(img, initials, TEXT_X + (col - text_width(initials)) // 2, 24, GOLD)
+        text(img, s, RIGHT, 9, INK, F4, 2, align="right", tall=3)
+    elif iw + 6 + sw <= room:
         text(img, initials, TEXT_X, 9, GOLD, scale=2, tall=3)
         text(img, s, RIGHT, 9, INK, F4, 2, align="right", tall=3)
     elif text_width(initials) + 4 + sw <= room:  # narrower initials

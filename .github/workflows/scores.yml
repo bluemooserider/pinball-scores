@@ -27,6 +27,7 @@ jobs:
         env:
           STERN_EMAIL: ${{ secrets.STERN_EMAIL }}
           STERN_PASSWORD: ${{ secrets.STERN_PASSWORD }}
+          AVATAR_MAP: ${{ secrets.AVATAR_MAP }}
         run: |
           pip install --quiet requests pillow
           python bridge.py
@@ -38,7 +39,7 @@ jobs:
         run: |
           git config user.name "scores-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add scores.json site
+          git add scores.json site avatars
           if git diff --cached --quiet; then
             echo "No changes."
           else
