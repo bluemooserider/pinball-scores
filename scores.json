@@ -36,31 +36,31 @@
    "scores": [
     {
      "label": "GC",
-     "initials": "???",
-     "score": 308525570
+     "initials": "BM",
+     "score": 378421610
     },
     {
      "label": "#1",
      "initials": "???",
-     "score": 168856840
+     "score": 308525570
     },
     {
      "label": "#2",
-     "initials": "BM",
-     "score": 119155450
+     "initials": "???",
+     "score": 168856840
     },
     {
      "label": "#3",
      "initials": "BM",
-     "score": 118177900
+     "score": 119155450
     },
     {
      "label": "#4",
-     "initials": "???",
-     "score": 93762700
+     "initials": "BM",
+     "score": 118177900
     }
    ]
   }
  ],
- "updated": "2026-12-19T01:10Z"
+ "updated": "2026-12-19T01:44Z"
 }
